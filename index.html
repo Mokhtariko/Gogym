@@ -1,0 +1,1077 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>RecompEngine — Body Recomposition Dashboard</title>
+<link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=DM+Sans:wght@300;400;500;600&family=JetBrains+Mono:wght@400;700&display=swap" rel="stylesheet">
+<style>
+/* ══════════════════════════════════════════
+   DESIGN TOKENS
+══════════════════════════════════════════ */
+:root {
+  --bg:#0a0a0c; --surface:#111116; --surface2:#18181f; --border:#232330;
+  --accent:#c8f135; --accent2:#5b8cff; --red:#ff4d4d; --orange:#ffc864;
+  --text:#e8e8f0; --muted:#5a5a72; --muted2:#8888a8; --radius:12px;
+}
+*{box-sizing:border-box;margin:0;padding:0;}
+body{font-family:'DM Sans',sans-serif;background:var(--bg);color:var(--text);min-height:100vh;overflow-x:hidden;}
+
+/* Grain texture overlay */
+body::before{content:'';position:fixed;inset:0;background-image:url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.04'/%3E%3C/svg%3E");pointer-events:none;z-index:999;opacity:.4;}
+
+/* ── Header ── */
+header{padding:1.25rem 2rem;display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid var(--border);position:sticky;top:0;background:rgba(10,10,12,.96);backdrop-filter:blur(14px);z-index:100;}
+.logo-main{font-family:'Bebas Neue',sans-serif;font-size:1.6rem;letter-spacing:.08em;color:var(--accent);line-height:1;}
+.logo-sub{font-family:'JetBrains Mono',monospace;font-size:.62rem;color:var(--muted);letter-spacing:.15em;text-transform:uppercase;margin-top:.1rem;}
+.header-stats{display:flex;gap:1.25rem;align-items:center;}
+.stat-pill{display:flex;flex-direction:column;align-items:flex-end;}
+.stat-pill .sv{font-family:'Bebas Neue',sans-serif;font-size:1.35rem;color:var(--accent);line-height:1;}
+.stat-pill .sl{font-size:.62rem;color:var(--muted);letter-spacing:.1em;text-transform:uppercase;}
+.divider-v{width:1px;height:28px;background:var(--border);}
+
+/* ── Navigation ── */
+nav{display:flex;background:var(--surface);border-bottom:1px solid var(--border);overflow-x:auto;scrollbar-width:none;}
+nav::-webkit-scrollbar{display:none;}
+.nav-btn{background:none;border:none;color:var(--muted);padding:.9rem 1.75rem;font-family:'DM Sans',sans-serif;font-size:.82rem;font-weight:600;letter-spacing:.05em;text-transform:uppercase;cursor:pointer;transition:color .2s;white-space:nowrap;flex-shrink:0;position:relative;}
+.nav-btn::after{content:'';position:absolute;bottom:0;left:0;right:0;height:2px;background:var(--accent);transform:scaleX(0);transition:transform .2s;}
+.nav-btn.active{color:var(--accent);}
+.nav-btn.active::after{transform:scaleX(1);}
+
+/* ── Layout ── */
+main{max-width:920px;margin:0 auto;padding:2rem 1.5rem 5rem;}
+.tab{display:none;}
+.tab.active{display:block;animation:fadeIn .28s ease;}
+@keyframes fadeIn{from{opacity:0;transform:translateY(7px)}to{opacity:1;transform:translateY(0)}}
+
+/* ── Cards ── */
+.card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:1.5rem;margin-bottom:1.25rem;transition:border-color .2s;}
+.card:hover{border-color:#333345;}
+.card-title{font-family:'Bebas Neue',sans-serif;font-size:1.15rem;letter-spacing:.1em;color:var(--accent);margin-bottom:1.2rem;display:flex;align-items:center;gap:.5rem;}
+
+/* ── Dashboard metrics ── */
+.metrics-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(128px,1fr));gap:.75rem;}
+.metric-box{background:var(--surface2);border:1px solid var(--border);border-radius:10px;padding:1rem;text-align:center;position:relative;overflow:hidden;transition:border-color .2s,box-shadow .2s;}
+.metric-box:hover{border-color:var(--accent);box-shadow:0 0 16px rgba(200,241,53,.08);}
+.metric-box::before{content:'';position:absolute;top:0;left:0;right:0;height:2px;background:var(--accent);opacity:.35;}
+.metric-val{font-family:'Bebas Neue',sans-serif;font-size:1.75rem;color:var(--accent);line-height:1;margin-bottom:.2rem;}
+.metric-label{font-size:.68rem;color:var(--muted2);letter-spacing:.08em;text-transform:uppercase;}
+.focus-grid{display:grid;grid-template-columns:1fr 1fr;gap:.75rem;margin-top:.5rem;}
+.focus-item{background:var(--surface2);border:1px solid var(--border);border-radius:10px;padding:1rem;border-left:3px solid var(--accent2);}
+.focus-item h4{font-size:.72rem;color:var(--muted2);text-transform:uppercase;letter-spacing:.08em;margin-bottom:.35rem;}
+.focus-item p{font-size:.88rem;color:var(--text);font-weight:500;}
+
+/* ── Compliance weekly boxes ── */
+.compliance-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:.75rem;}
+.compliance-box{background:var(--surface2);border:1px solid var(--border);border-radius:10px;padding:.9rem;text-align:center;}
+.compliance-pct{font-family:'Bebas Neue',sans-serif;font-size:1.6rem;line-height:1;margin:.1rem 0 .15rem;}
+.compliance-label{font-size:.6rem;text-transform:uppercase;letter-spacing:.07em;color:var(--muted2);}
+.compliance-bar{height:4px;border-radius:2px;background:var(--border);margin-top:.5rem;overflow:hidden;}
+.compliance-bar-fill{height:100%;border-radius:2px;background:var(--accent);transition:width .5s ease;}
+
+/* ── Day selector ── */
+.day-selector{display:grid;grid-template-columns:repeat(3,1fr);gap:.75rem;margin-bottom:1.5rem;}
+.day-btn{background:var(--surface);border:1px solid var(--border);color:var(--muted2);padding:.8rem .5rem;border-radius:10px;cursor:pointer;font-family:'DM Sans',sans-serif;font-size:.76rem;font-weight:600;text-transform:uppercase;letter-spacing:.04em;transition:all .2s;text-align:center;line-height:1.4;}
+.day-btn.active{background:var(--accent);color:#000;border-color:var(--accent);}
+.day-btn:hover:not(.active){border-color:var(--accent);color:var(--accent);}
+
+/* ── Exercise rows ── */
+.exercise-row{border-bottom:1px solid var(--border);padding:1.25rem 0;}
+.exercise-row:last-child{border:none;padding-bottom:0;}
+.ex-top{display:flex;gap:.85rem;align-items:flex-start;}
+.ex-checkbox{width:22px;height:22px;flex-shrink:0;margin-top:3px;accent-color:var(--accent);cursor:pointer;}
+.ex-info{flex:1;min-width:0;}
+.ex-name{font-size:.98rem;font-weight:600;color:var(--text);margin-bottom:.28rem;transition:color .2s;}
+.ex-meta{font-size:.76rem;color:var(--muted2);display:flex;gap:.85rem;flex-wrap:wrap;}
+.ex-meta .target{color:var(--accent2);font-weight:600;}
+.ex-right{display:flex;flex-direction:column;align-items:flex-end;gap:.45rem;flex-shrink:0;}
+
+/* Timer pill — ref's MM:SS format + border color feedback */
+.timer-pill{display:flex;align-items:center;gap:.35rem;background:var(--surface2);border:1px solid var(--border);border-radius:20px;padding:.28rem .7rem;font-family:'JetBrains Mono',monospace;font-size:.78rem;color:var(--accent);transition:border-color .3s;}
+.timer-play{background:var(--accent);border:none;color:#000;width:22px;height:22px;border-radius:50%;cursor:pointer;font-size:.6rem;display:flex;align-items:center;justify-content:center;transition:transform .15s;}
+.timer-play:hover{transform:scale(1.12);}
+
+.ex-notes{margin-top:.7rem;background:rgba(91,140,255,.06);border-left:3px solid var(--accent2);border-radius:0 8px 8px 0;padding:.55rem .8rem;font-size:.8rem;color:#9a9abf;line-height:1.5;}
+
+/* ── Progressive overload ── */
+.po-track{display:flex;gap:.5rem;margin-top:.85rem;flex-wrap:wrap;align-items:center;}
+.po-label{font-family:'JetBrains Mono',monospace;font-size:.66rem;color:var(--muted);text-transform:uppercase;letter-spacing:.07em;}
+.po-group{display:flex;align-items:center;gap:.35rem;background:var(--surface2);border:1px solid var(--border);border-radius:8px;padding:.3rem .6rem;transition:border-color .2s;}
+.po-group:focus-within{border-color:var(--accent);}
+.po-input{background:none;border:none;color:var(--accent);font-family:'JetBrains Mono',monospace;font-size:.82rem;font-weight:700;width:52px;outline:none;text-align:center;}
+.po-input::placeholder{color:var(--muted);font-weight:400;}
+.po-unit{font-size:.65rem;color:var(--muted);font-family:'JetBrains Mono',monospace;}
+.po-saved{font-size:.62rem;color:var(--accent);font-family:'JetBrains Mono',monospace;opacity:0;transition:opacity .35s;margin-left:.2rem;}
+.po-saved.show{opacity:1;}
+
+/* ── Animation window (YouTube iframe + procedural SVG fallback) ── */
+.anim-window{margin-top:.9rem;background:#07070b;border:1px solid var(--border);border-radius:10px;height:240px;position:relative;overflow:hidden;transition:border-color .2s;}
+.anim-window:hover{border-color:#3a3a55;}
+.anim-window iframe{width:100%;height:100%;border:none;display:block;}
+.anim-phase{position:absolute;top:9px;left:11px;font-family:'JetBrains Mono',monospace;font-size:.66rem;color:var(--accent);text-transform:uppercase;letter-spacing:.1em;background:rgba(200,241,53,.1);border:1px solid rgba(200,241,53,.22);padding:.18rem .45rem;border-radius:4px;z-index:3;}
+.anim-label{position:absolute;bottom:7px;right:9px;font-family:'JetBrains Mono',monospace;font-size:.57rem;color:var(--muted);text-transform:uppercase;letter-spacing:.09em;z-index:3;}
+.svg-host{width:100%;height:100%;display:flex;align-items:center;justify-content:center;}
+.svg-host svg{width:100%;height:100%;}
+/* video fallback layer */
+.vid-fallback{display:none;position:absolute;inset:0;background:#07070b;}
+.vid-fallback.active{display:block;}
+
+/* Completed state */
+.exercise-row.done .ex-name{color:var(--muted);text-decoration:line-through;}
+.exercise-row.done .anim-window{opacity:.25;}
+
+/* ── Nutrition bars ── */
+.macro-track{margin-bottom:1rem;}
+.macro-header{display:flex;justify-content:space-between;font-size:.84rem;margin-bottom:.38rem;}
+.macro-header span:first-child{font-weight:600;color:var(--text);}
+.macro-header span:last-child{font-family:'JetBrains Mono',monospace;font-size:.76rem;color:var(--muted2);}
+.bar-bg{background:var(--surface2);border:1px solid var(--border);height:8px;border-radius:4px;overflow:hidden;}
+.bar-fill{height:100%;width:0%;border-radius:4px;background:var(--accent);transition:width .45s ease;}
+.bar-fill.hit{background:var(--accent2);}
+.bar-fill.over{background:var(--red);}
+
+/* Macro totals summary */
+.macro-totals{display:grid;grid-template-columns:1fr 1fr;gap:.75rem;margin-top:1rem;}
+.macro-total-box{background:var(--surface2);border:1px solid var(--border);border-radius:10px;padding:.85rem;text-align:center;}
+.macro-total-val{font-family:'Bebas Neue',sans-serif;font-size:2rem;line-height:1;}
+.macro-total-lbl{font-size:.66rem;color:var(--muted2);text-transform:uppercase;letter-spacing:.08em;margin-top:.2rem;}
+
+/* ── Staples ── */
+.staple-row{display:flex;align-items:center;padding:.85rem 0;border-bottom:1px solid var(--border);gap:.9rem;}
+.staple-row:last-child{border:none;}
+.staple-icon{width:38px;height:38px;background:var(--surface2);border:1px solid var(--border);border-radius:10px;display:flex;align-items:center;justify-content:center;font-size:1.2rem;flex-shrink:0;}
+.staple-info{flex:1;}
+.staple-name{font-size:.86rem;font-weight:600;margin-bottom:.1rem;}
+.staple-sub{font-size:.7rem;color:var(--muted2);line-height:1.4;}
+.staple-info-tip{font-size:.67rem;color:var(--muted);margin-top:.1rem;font-style:italic;}
+.qty-controls{display:flex;align-items:center;gap:.45rem;}
+.qty-btn{width:28px;height:28px;background:var(--surface2);border:1px solid var(--border);color:var(--text);border-radius:7px;cursor:pointer;font-size:.95rem;font-weight:600;transition:all .15s;display:flex;align-items:center;justify-content:center;}
+.qty-btn:hover{background:var(--accent);color:#000;border-color:var(--accent);}
+.qty-val{font-family:'Bebas Neue',sans-serif;font-size:1.35rem;color:var(--accent);min-width:22px;text-align:center;}
+
+/* ── Custom meal builder ── */
+.custom-meal-form{background:var(--surface2);border:1px dashed var(--accent);border-radius:var(--radius);padding:1.1rem;margin-bottom:1.25rem;}
+.custom-meal-title{font-family:'Bebas Neue',sans-serif;font-size:1rem;letter-spacing:.1em;color:var(--accent);margin-bottom:.8rem;}
+.meal-inputs{display:grid;grid-template-columns:1fr 82px 82px auto;gap:.55rem;align-items:center;}
+.meal-input{background:var(--bg);border:1px solid var(--border);color:var(--text);font-family:'DM Sans',sans-serif;font-size:.83rem;padding:.48rem .7rem;border-radius:8px;outline:none;transition:border-color .2s;width:100%;}
+.meal-input:focus{border-color:var(--accent);}
+.meal-input::placeholder{color:var(--muted);}
+.add-btn{background:var(--accent);color:#000;border:none;border-radius:8px;padding:.48rem .9rem;font-family:'DM Sans',sans-serif;font-size:.83rem;font-weight:700;cursor:pointer;white-space:nowrap;transition:opacity .15s;}
+.add-btn:hover{opacity:.85;}
+.custom-meals-list{margin-top:.8rem;display:flex;flex-direction:column;gap:.45rem;}
+.custom-meal-row{display:flex;align-items:center;justify-content:space-between;background:var(--bg);border:1px solid var(--border);border-radius:8px;padding:.55rem .8rem;animation:fadeIn .2s ease;}
+.cm-info{flex:1;}
+.cm-name{font-size:.86rem;font-weight:600;color:var(--text);}
+.cm-macros{font-size:.7rem;color:var(--muted2);margin-top:.1rem;}
+.cm-macros span{color:var(--accent);font-weight:600;}
+.del-btn{background:none;border:1px solid var(--border);color:var(--muted);width:26px;height:26px;border-radius:6px;cursor:pointer;font-size:.78rem;transition:all .15s;display:flex;align-items:center;justify-content:center;flex-shrink:0;}
+.del-btn:hover{border-color:var(--red);color:var(--red);}
+
+/* ── Progress log table ── */
+.log-table-wrap{overflow-x:auto;}
+table{width:100%;border-collapse:collapse;font-size:.83rem;}
+thead th{font-size:.67rem;text-transform:uppercase;letter-spacing:.1em;color:var(--muted);padding:.6rem .7rem;border-bottom:1px solid var(--border);text-align:left;white-space:nowrap;}
+tbody tr{border-bottom:1px solid var(--border);transition:background .15s;}
+tbody tr:hover{background:var(--surface2);}
+tbody tr:last-child{border:none;}
+tbody td{padding:.55rem .7rem;vertical-align:middle;}
+.w-input{background:var(--surface2);border:1px solid var(--border);color:var(--accent);font-family:'JetBrains Mono',monospace;font-size:.82rem;padding:.28rem .45rem;border-radius:6px;width:62px;text-align:center;outline:none;transition:border-color .2s;}
+.w-input:focus{border-color:var(--accent);}
+.notes-input{background:var(--surface2);border:1px solid var(--border);color:var(--text);font-family:'DM Sans',sans-serif;font-size:.78rem;padding:.28rem .55rem;border-radius:6px;width:100%;min-width:130px;outline:none;transition:border-color .2s;}
+.notes-input:focus{border-color:var(--accent2);}
+tbody td input[type="checkbox"]{width:17px;height:17px;accent-color:var(--accent);cursor:pointer;vertical-align:middle;}
+.week-badge{display:inline-block;font-size:.62rem;font-family:'JetBrains Mono',monospace;text-transform:uppercase;letter-spacing:.07em;padding:.12rem .45rem;border-radius:4px;margin-right:.4rem;}
+.w1{background:rgba(200,241,53,.1);color:#c8f135;}
+.w2{background:rgba(91,140,255,.1);color:#5b8cff;}
+.w3{background:rgba(255,200,100,.1);color:#ffc864;}
+.w4{background:rgba(255,77,77,.1);color:#ff4d4d;}
+
+/* ── Responsive ── */
+@media(max-width:640px){
+  header{padding:1rem;}
+  .header-stats{gap:.5rem;}
+  .logo-main{font-size:1.25rem;}
+  main{padding:1.25rem 1rem 3.5rem;}
+  .day-selector{gap:.45rem;}
+  .day-btn{font-size:.65rem;padding:.6rem .2rem;}
+  .ex-top{flex-wrap:wrap;}
+  .ex-right{flex-direction:row;flex-wrap:wrap;justify-content:flex-end;width:100%;margin-top:.4rem;}
+  .focus-grid{grid-template-columns:1fr;}
+  .compliance-grid{grid-template-columns:repeat(2,1fr);}
+  .meal-inputs{grid-template-columns:1fr 1fr;}
+  .meal-inputs .add-btn{grid-column:1/-1;}
+  .po-track{gap:.35rem;}
+  .macro-totals{grid-template-columns:1fr 1fr;}
+}
+</style>
+</head>
+<body>
+
+<header>
+  <div>
+    <div class="logo-main">RecompEngine</div>
+    <div class="logo-sub">Body · Posture · Performance</div>
+  </div>
+  <div class="header-stats">
+    <div class="stat-pill"><span class="sv">190</span><span class="sl">cm</span></div>
+    <div class="divider-v"></div>
+    <div class="stat-pill"><span class="sv">93<small style="font-size:.75rem">kg</small></span><span class="sl">Target</span></div>
+    <div class="divider-v"></div>
+    <div class="stat-pill"><span class="sv">2400</span><span class="sl">kcal/day</span></div>
+  </div>
+</header>
+
+<nav>
+  <button class="nav-btn active" onclick="switchTab('dashboard',this)">Dashboard</button>
+  <button class="nav-btn" onclick="switchTab('workout',this)">Workouts</button>
+  <button class="nav-btn" onclick="switchTab('nutrition',this)">Nutrition</button>
+  <button class="nav-btn" onclick="switchTab('logs',this)">Progress Log</button>
+</nav>
+
+<main>
+
+<!-- ═══ DASHBOARD ═══ -->
+<div id="tab-dashboard" class="tab active">
+  <div class="card">
+    <div class="card-title">⚡ Client Target Profile</div>
+    <div class="metrics-grid">
+      <div class="metric-box"><div class="metric-val">38</div><div class="metric-label">Age</div></div>
+      <div class="metric-box"><div class="metric-val">190</div><div class="metric-label">Height cm</div></div>
+      <div class="metric-box"><div class="metric-val">93</div><div class="metric-label">Target kg</div></div>
+      <div class="metric-box"><div class="metric-val">2400</div><div class="metric-label">kcal/day</div></div>
+      <div class="metric-box"><div class="metric-val">190g</div><div class="metric-label">Protein Floor</div></div>
+    </div>
+  </div>
+  <div class="card">
+    <div class="card-title">🎯 Biomechanical Correction Matrix</div>
+    <div class="focus-grid">
+      <div class="focus-item">
+        <h4>Postural Reinforcement Priorities</h4>
+        <p>Fix Forward Head (Chin Tucks) & Reverse Rounded Shoulders (Scapular Retraction)</p>
+      </div>
+      <div class="focus-item">
+        <h4>Lumbar Spine Armor</h4>
+        <p>Anti-Extension Deep Core Control (Deadbugs / Bird-Dogs) to Mitigate Chronic Back Irritation</p>
+      </div>
+    </div>
+  </div>
+  <div class="card">
+    <div class="card-title">📋 3-Day Splitting Strategy</div>
+    <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:.75rem;">
+      <div style="background:var(--surface2);border:1px solid var(--border);border-radius:10px;padding:1rem;text-align:center;">
+        <div style="font-family:'Bebas Neue',sans-serif;font-size:1.55rem;color:var(--accent);">D1</div>
+        <div style="font-size:.7rem;color:var(--muted2);text-transform:uppercase;">Anterior Core &amp; Full Body</div>
+      </div>
+      <div style="background:var(--surface2);border:1px solid var(--border);border-radius:10px;padding:1rem;text-align:center;">
+        <div style="font-family:'Bebas Neue',sans-serif;font-size:1.55rem;color:var(--accent2);">D2</div>
+        <div style="font-size:.7rem;color:var(--muted2);text-transform:uppercase;">Posterior Chain Recoup</div>
+      </div>
+      <div style="background:var(--surface2);border:1px solid var(--border);border-radius:10px;padding:1rem;text-align:center;">
+        <div style="font-family:'Bebas Neue',sans-serif;font-size:1.55rem;color:var(--orange);">D3</div>
+        <div style="font-size:.7rem;color:var(--muted2);text-transform:uppercase;">Postural Specialization</div>
+      </div>
+    </div>
+  </div>
+  <div class="card">
+    <div class="card-title">📈 4-Week Compliance Overview</div>
+    <div class="compliance-grid" id="dash-compliance"></div>
+  </div>
+</div>
+
+<!-- ═══ WORKOUT ═══ -->
+<div id="tab-workout" class="tab">
+  <div class="day-selector">
+    <button class="day-btn active" id="btn-d1" onclick="switchDay(1)">Day 1<br><small>Anterior Core</small></button>
+    <button class="day-btn" id="btn-d2" onclick="switchDay(2)">Day 2<br><small>Posterior Chain</small></button>
+    <button class="day-btn" id="btn-d3" onclick="switchDay(3)">Day 3<br><small>Posture Fix</small></button>
+  </div>
+  <div class="card"><div id="workout-list"></div></div>
+</div>
+
+<!-- ═══ NUTRITION ═══ -->
+<div id="tab-nutrition" class="tab">
+  <div class="card">
+    <div class="card-title">📊 Real-Time Macro Tracking</div>
+    <div class="macro-track">
+      <div class="macro-header"><span>Protein Ingestion Floor</span><span id="prot-label">0 / 190 g</span></div>
+      <div class="bar-bg"><div id="prot-bar" class="bar-fill"></div></div>
+    </div>
+    <div class="macro-track">
+      <div class="macro-header"><span>Caloric Budget Limit</span><span id="cal-label">0 / 2400 kcal</span></div>
+      <div class="bar-bg"><div id="cal-bar" class="bar-fill"></div></div>
+    </div>
+    <div class="macro-totals">
+      <div class="macro-total-box">
+        <div class="macro-total-val" id="total-p" style="color:var(--accent);">0g</div>
+        <div class="macro-total-lbl">Total Protein</div>
+      </div>
+      <div class="macro-total-box">
+        <div class="macro-total-val" id="total-c" style="color:var(--accent2);">0</div>
+        <div class="macro-total-lbl">Total Calories</div>
+      </div>
+    </div>
+  </div>
+  <div class="card">
+    <div class="card-title">🥩 High-Efficiency Minimalist Staples</div>
+    <div id="staples-list"></div>
+  </div>
+  <div class="custom-meal-form">
+    <div class="custom-meal-title">➕ Inject Custom Recipe / Ad-Hoc Feed</div>
+    <div class="meal-inputs">
+      <input class="meal-input" id="cm-name" type="text" placeholder="Meal name (e.g. Rice &amp; Steak)">
+      <input class="meal-input" id="cm-prot" type="number" min="0" placeholder="Protein g">
+      <input class="meal-input" id="cm-cal"  type="number" min="0" placeholder="Calories">
+      <button class="add-btn" onclick="addCustomMeal()">＋ Append</button>
+    </div>
+    <div id="custom-meals-list" class="custom-meals-list"></div>
+  </div>
+</div>
+
+<!-- ═══ LOGS ═══ -->
+<div id="tab-logs" class="tab">
+  <div class="card">
+    <div class="card-title">📈 4-Week Full System Registration Log</div>
+    <div class="log-table-wrap">
+      <table>
+        <thead><tr>
+          <th>Training Step</th>
+          <th>Weight (kg)</th>
+          <th>Gym Done</th>
+          <th>190g Protein</th>
+          <th>Calories Checked</th>
+          <th>Notes &amp; Spinal Status</th>
+        </tr></thead>
+        <tbody id="log-body"></tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+</main>
+<audio id="alert-sfx" preload="auto"><source src="https://actions.google.com/sounds/v1/alarms/digital_watch_alarm_long.ogg" type="audio/ogg"></audio>
+
+<script>
+// ══════════════════════════════════════════════════════════════
+//  PROGRAM DATA  (stable IDs from ref + videoUrl/poster + type from ref)
+// ══════════════════════════════════════════════════════════════
+const PROGRAM_DATA = {
+  1: [
+    { id:"d1_1", name:"Chin Tucks", target:"Deep Cervical Flexors / Forward Head Fix",
+      sets:3, reps:"12-15", rest:30, type:"chin",
+      notes:"Retract skull straight backward creating a double chin. Keep chin level. Hold 2 s. Never tilt down.",
+      videoUrl:"https://www.youtube.com/embed/gIBoxQ6AlS0?autoplay=1&mute=1&loop=1&playlist=gIBoxQ6AlS0&controls=1&modestbranding=1&rel=0",
+      poster:"https://images.unsplash.com/photo-1571019613454-1cb2f99b2d8b?w=640&q=60" },
+    { id:"d1_2", name:"Deadbugs (Slow-Tempo)", target:"Deep Anterior Core Stability / Lumbar Guard",
+      sets:3, reps:"10 per side", rest:45, type:"core",
+      notes:"Flatten lower back aggressively into the floor. Lower opposite limbs slowly. Zero arch at any point.",
+      videoUrl:"https://www.youtube.com/embed/bxn9FBrt4-A?autoplay=1&mute=1&loop=1&playlist=bxn9FBrt4-A&controls=1&modestbranding=1&rel=0",
+      poster:"https://images.unsplash.com/photo-1534438327276-14e5300c3a48?w=640&q=60" },
+    { id:"d1_3", name:"Goblet Squat", target:"Quads & Glutes Integration",
+      sets:3, reps:"10-12", rest:120, type:"squat",
+      notes:"Keep trunk vertical. Stop descent before tailbone undergoes posterior rotation. Elbows inside knees.",
+      videoUrl:"https://www.youtube.com/embed/BR4tlEE_A98?autoplay=1&mute=1&loop=1&playlist=BR4tlEE_A98&controls=1&modestbranding=1&rel=0",
+      poster:"https://images.unsplash.com/photo-1581009146145-b5ef050c2e1e?w=640&q=60" },
+    { id:"d1_4", name:"Dumbbell Bench Press", target:"Chest / Anterior Deltoids",
+      sets:3, reps:"10-12", rest:120, type:"press",
+      notes:"Retract and pull scapular platform downward into bench surface before pressing. Protect shoulder mechanics.",
+      videoUrl:"https://www.youtube.com/embed/J-gWN5hYwRU?autoplay=1&mute=1&loop=1&playlist=J-gWN5hYwRU&controls=1&modestbranding=1&rel=0",
+      poster:"https://images.unsplash.com/photo-1517836357463-d25dfeac3438?w=640&q=60" },
+    { id:"d1_5", name:"Seated Cable Row", target:"Rhomboids & Mid-Traps",
+      sets:3, reps:"10-12", rest:120, type:"row",
+      notes:"Keep cervical column packed. Drive back using elbows. Maximize contraction across upper spine.",
+      videoUrl:"https://www.youtube.com/embed/EU7bOadUsNI?autoplay=1&mute=1&loop=1&playlist=EU7bOadUsNI&controls=1&modestbranding=1&rel=0",
+      poster:"https://images.unsplash.com/photo-1605296867304-46d5465a13f1?w=640&q=60" },
+    { id:"d1_6", name:"Plank (RKC High Tension)", target:"Anti-Extension Core Armor",
+      sets:3, reps:"20-30 secs", rest:60, type:"plank",
+      notes:"Maximum nervous drive. Coordinate strong glute, fist, and quad lockups during isometric hold.",
+      videoUrl:"https://www.youtube.com/embed/4hQmAsF9iL4?autoplay=1&mute=1&loop=1&playlist=4hQmAsF9iL4&controls=1&modestbranding=1&rel=0",
+      poster:"https://images.unsplash.com/photo-1589311009818-5f1e2a7a3a48?w=640&q=60" }
+  ],
+  2: [
+    { id:"d2_1", name:"Prone Cobra", target:"Rounded Shoulder Correction / Upper Back",
+      sets:3, reps:"10 × 5s hold", rest:45, type:"row",
+      notes:"Face down, lift chest slightly, rotate thumbs up. Actively squeeze shoulder blades together and hold.",
+      videoUrl:"https://www.youtube.com/embed/IB3pbKykpqs?autoplay=1&mute=1&loop=1&playlist=IB3pbKykpqs&controls=1&modestbranding=1&rel=0",
+      poster:"https://images.unsplash.com/photo-1599058945522-28d584b6f0ff?w=640&q=60" },
+    { id:"d2_2", name:"Bird-Dogs (Torso Guard)", target:"Deep Core Cross-Stabilization",
+      sets:3, reps:"8 per side", rest:45, type:"core",
+      notes:"Keep hips horizontal. Pause at full extension. Avoid hyperextension through lumbar spine at terminal range.",
+      videoUrl:"https://www.youtube.com/embed/ZdAHe9_HeEw?autoplay=1&mute=1&loop=1&playlist=ZdAHe9_HeEw&controls=1&modestbranding=1&rel=0",
+      poster:"https://images.unsplash.com/photo-1540497077202-7c8a3999166f?w=640&q=60" },
+    { id:"d2_3", name:"Romanian Deadlift", target:"Posterior Chain — Hamstrings / Glutes",
+      sets:3, reps:"10-12", rest:120, type:"hinge",
+      notes:"Maximize hip hinge mechanics. Load travels tight to shins. Neutral spine absolute priority.",
+      videoUrl:"https://www.youtube.com/embed/aa57T45iFSE?autoplay=1&mute=1&loop=1&playlist=aa57T45iFSE&controls=1&modestbranding=1&rel=0",
+      poster:"https://images.unsplash.com/photo-1583454110551-21f2fa2afe61?w=640&q=60" },
+    { id:"d2_4", name:"Overhead DB Press (Seated)", target:"Deltoids / Scapular Track",
+      sets:3, reps:"10-12", rest:120, type:"press",
+      notes:"Keep chin tucked as weights clear head. Lock out overhead without hyper-arching lower back.",
+      videoUrl:"https://www.youtube.com/embed/oDgCpjIySwM?autoplay=1&mute=1&loop=1&playlist=oDgCpjIySwM&controls=1&modestbranding=1&rel=0",
+      poster:"https://images.unsplash.com/photo-1576678927484-cc907957088c?w=640&q=60" },
+    { id:"d2_5", name:"Lat Pulldown (Wide Grip)", target:"Lats & Lower Traps",
+      sets:3, reps:"10-12", rest:120, type:"row",
+      notes:"Pull to upper chest. Focus on downward scapular rotation rather than bicep pulling.",
+      videoUrl:"https://www.youtube.com/embed/lueEJGjTuPQ?autoplay=1&mute=1&loop=1&playlist=lueEJGjTuPQ&controls=1&modestbranding=1&rel=0",
+      poster:"https://images.unsplash.com/photo-1611072337226-1b2c9a3a4e9a?w=640&q=60" },
+    { id:"d2_6", name:"Farmer's Walk", target:"Postural Grip & Core Carry",
+      sets:3, reps:"30 metres", rest:90, type:"plank",
+      notes:"Pack shoulders down and back. Anchor cervical frame. Stand tall. Walk deliberately.",
+      videoUrl:"https://www.youtube.com/embed/E94UNm8fD-4?autoplay=1&mute=1&loop=1&playlist=E94UNm8fD-4&controls=1&modestbranding=1&rel=0",
+      poster:"https://images.unsplash.com/photo-1571731956672-f2b94d7dd0cb?w=640&q=60" }
+  ],
+  3: [
+    { id:"d3_1", name:"Band Pull-Aparts", target:"Rear Delts / Rhomboid Activation",
+      sets:3, reps:"15-20", rest:30, type:"row",
+      notes:"Open anterior chest. High volume activation. Pull cleanly to chest line and hold at end range.",
+      videoUrl:"https://www.youtube.com/embed/KvlCAx2Fk2U?autoplay=1&mute=1&loop=1&playlist=KvlCAx2Fk2U&controls=1&modestbranding=1&rel=0",
+      poster:"https://images.unsplash.com/photo-1561214115-f2f134cc4912?w=640&q=60" },
+    { id:"d3_2", name:"Pallof Press", target:"Anti-Rotation Stabilization",
+      sets:3, reps:"10 per side", rest:45, type:"core",
+      notes:"Resist cable lateral vector forces. Do not let your mid-section shift or rotate.",
+      videoUrl:"https://www.youtube.com/embed/axgv7H_VQOo?autoplay=1&mute=1&loop=1&playlist=axgv7H_VQOo&controls=1&modestbranding=1&rel=0",
+      poster:"https://images.unsplash.com/photo-1549060279-7e168fcee0c2?w=640&q=60" },
+    { id:"d3_3", name:"Bulgarian Split Squat", target:"Unilateral Lower Mass / Spinal Safety",
+      sets:3, reps:"10 each leg", rest:90, type:"squat",
+      notes:"Splitting load keeps lower back insulated. Align front knee accurately over second toe.",
+      videoUrl:"https://www.youtube.com/embed/2C-uNgKwPLE?autoplay=1&mute=1&loop=1&playlist=2C-uNgKwPLE&controls=1&modestbranding=1&rel=0",
+      poster:"https://images.unsplash.com/photo-1526506118085-60ce8714f8c5?w=640&q=60" },
+    { id:"d3_4", name:"Incline DB Bench Press", target:"Upper Pectoralis / Safer Shoulder Slot",
+      sets:3, reps:"10-12", rest:120, type:"press",
+      notes:"30° incline provides optimal safe glenohumeral movement pathway. Retract blades first.",
+      videoUrl:"https://www.youtube.com/embed/iAEZP_bJj0A?autoplay=1&mute=1&loop=1&playlist=iAEZP_bJj0A&controls=1&modestbranding=1&rel=0",
+      poster:"https://images.unsplash.com/photo-1574680096145-d05b474e2155?w=640&q=60" },
+    { id:"d3_5", name:"Face Pulls (High-Volume)", target:"Rear Delts & Rotator Cuff Correction",
+      sets:4, reps:"15", rest:60, type:"row",
+      notes:"Crucial structural repair pull. Drive rope sections to forehead, separating fists dynamically.",
+      videoUrl:"https://www.youtube.com/embed/7bLivsAhDFY?autoplay=1&mute=1&loop=1&playlist=7bLivsAhDFY&controls=1&modestbranding=1&rel=0",
+      poster:"https://images.unsplash.com/photo-1590487988256-9ed24133863e?w=640&q=60" },
+    { id:"d3_6", name:"Bicep Curl & Pushdown Superset", target:"Arm Micro-Hypertrophy",
+      sets:3, reps:"12-15 each", rest:60, type:"arm",
+      notes:"Complete biceps curl and move instantly to triceps pushdown. Zero transitional gap.",
+      videoUrl:"https://www.youtube.com/embed/1RUnm7rc-_w?autoplay=1&mute=1&loop=1&playlist=1RUnm7rc-_w&controls=1&modestbranding=1&rel=0",
+      poster:"https://images.unsplash.com/photo-1541534741688-6078c6bfb5c5?w=640&q=60" }
+  ]
+};
+
+const STAPLES_DATA = [
+  { id:"qariesh", icon:"🧀", name:"Qariesh Cheese (Jubnah Qaris)", unit:"200g Serving",
+    prot:36, cal:200, info:"Lean baseline casein engine. Ideal for nighttime muscle retention." },
+  { id:"yogurt",  icon:"🥛", name:"Greek Yogurt (Plain, Low Fat)",  unit:"200g Serving",
+    prot:20, cal:130, info:"Zero-prep premium bio-available protein layer." },
+  { id:"oats",    icon:"🌾", name:"Oatmeal (Whole Dry Oats)",       unit:"70g Serving",
+    prot:10, cal:270, info:"Complex low-glycemic strategic structural carbs." },
+  { id:"chicken", icon:"🍗", name:"Chicken Breast (Cooked, Boneless)", unit:"200g Serving",
+    prot:62, cal:330, info:"Absolute foundation matrix for pure macro density." },
+  { id:"eggs",    icon:"🍳", name:"Whole Large Eggs",                unit:"3 Eggs Serving",
+    prot:18, cal:210, info:"High biological value fat and hormone health profiles." },
+  { id:"whey",    icon:"⚡", name:"Whey Protein Isolates",           unit:"1 Scoop (30g)",
+    prot:24, cal:120, info:"Rapid tactical recovery fuel layer." }
+];
+
+const LOG_LABELS = [
+  "Week 1 - Mon","Week 1 - Wed","Week 1 - Fri",
+  "Week 2 - Mon","Week 2 - Wed","Week 2 - Fri",
+  "Week 3 - Mon","Week 3 - Wed","Week 3 - Fri",
+  "Week 4 - Mon","Week 4 - Wed","Week 4 - Fri"
+];
+
+const WEEK_COLORS = ["w1","w2","w3","w4"];
+
+// ══════════════════════════════════════════════════════════════
+//  STATE ENGINE  (single appState object — ref architecture)
+// ══════════════════════════════════════════════════════════════
+const STATE_KEY = 'recomp_engine_v4_state';
+
+let appState = {
+  selectedDay: 1,
+  staplesQuantities: { qariesh:0, yogurt:0, oats:0, chicken:0, eggs:0, whey:0 },
+  customMeals: [],
+  overloadMetrics: {},
+  completedExercises: {},
+  logs: []
+};
+
+function initializeState() {
+  const raw = localStorage.getItem(STATE_KEY);
+  if (raw) {
+    try {
+      const saved = JSON.parse(raw);
+      appState = Object.assign(appState, saved);
+    } catch (e) {
+      console.warn("State parse failed — regenerating fresh logs.", e);
+    }
+  }
+  if (!appState.logs || appState.logs.length !== 12) {
+    generateFreshLogs();
+  }
+  syncInterface();
+}
+
+function generateFreshLogs() {
+  appState.logs = LOG_LABELS.map(label => ({
+    label, weight:"", gym:false, protein:false, calories:false, notes:""
+  }));
+}
+
+function saveState() {
+  localStorage.setItem(STATE_KEY, JSON.stringify(appState));
+}
+
+// ══════════════════════════════════════════════════════════════
+//  NAVIGATION
+// ══════════════════════════════════════════════════════════════
+function switchTab(tabTarget, element) {
+  document.querySelectorAll('.tab').forEach(el => el.classList.remove('active'));
+  document.querySelectorAll('.nav-btn').forEach(el => el.classList.remove('active'));
+  document.getElementById('tab-' + tabTarget).classList.add('active');
+  element.classList.add('active');
+  if (tabTarget === 'dashboard') renderComplianceOverview();
+}
+
+function switchDay(dayIndex) {
+  appState.selectedDay = dayIndex;
+  document.querySelectorAll('.day-btn').forEach(b => b.classList.remove('active'));
+  document.getElementById('btn-d' + dayIndex).classList.add('active');
+  renderWorkouts();
+  saveState();
+}
+
+// ══════════════════════════════════════════════════════════════
+//  WORKOUT RENDERER
+// ══════════════════════════════════════════════════════════════
+function renderWorkouts() {
+  const container = document.getElementById("workout-list");
+  const exercises = PROGRAM_DATA[appState.selectedDay] || [];
+  const dayTitles = [
+    'Day 1 — Full Body + Anterior Core',
+    'Day 2 — Posterior Chain Split',
+    'Day 3 — Postural Correction Focus'
+  ];
+
+  let html = `<div style="font-family:'Bebas Neue',sans-serif;font-size:1.15rem;color:var(--accent);letter-spacing:.1em;margin-bottom:1.2rem;">${dayTitles[appState.selectedDay - 1]}</div>`;
+
+  exercises.forEach(ex => {
+    const isDone = !!appState.completedExercises[ex.id];
+    const savedKg   = appState.overloadMetrics[ex.id + "_wt"]   || "";
+    const savedReps = appState.overloadMetrics[ex.id + "_reps"] || "";
+    const restMins  = Math.floor(ex.rest / 60);
+    const restSecs  = ex.rest % 60;
+    const restFmt   = `${restMins}:${restSecs < 10 ? '0' : ''}${restSecs}`;
+
+    html += `
+    <div class="exercise-row ${isDone ? 'done' : ''}" id="ex-row-${ex.id}">
+      <div class="ex-top">
+        <input class="ex-checkbox" type="checkbox" ${isDone ? "checked" : ""}
+          onclick="toggleCompletion('${ex.id}', this)">
+        <div class="ex-info">
+          <div class="ex-name">${ex.name}</div>
+          <div class="ex-meta">
+            <span class="target">${ex.target}</span>
+            <span>Sets: ${ex.sets}</span>
+            <span>Reps: ${ex.reps}</span>
+          </div>
+        </div>
+        <div class="ex-right">
+          <div class="timer-pill" id="timer-pill-${ex.id}">
+            <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+            <span id="timer-val-${ex.id}">${restFmt}</span>
+            <button class="timer-play" onclick="startRestTimer('${ex.id}', ${ex.rest})">▶</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="ex-notes">${ex.notes}</div>
+
+      <div class="po-track">
+        <span class="po-label">Overload Log:</span>
+        <div class="po-group">
+          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#c8f135" stroke-width="2.5" stroke-linecap="round"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M4.22 4.22l2.12 2.12M17.66 17.66l2.12 2.12M2 12h3M19 12h3"/></svg>
+          <input class="po-input" type="number" min="0" step="0.5"
+            placeholder="---" value="${savedKg}"
+            onchange="saveOverload('${ex.id}','wt',this.value)">
+          <span class="po-unit">kg</span>
+        </div>
+        <div class="po-group">
+          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#5b8cff" stroke-width="2.5" stroke-linecap="round"><path d="M12 20V4M5 11l7-7 7 7"/></svg>
+          <input class="po-input" type="number" min="0" step="1"
+            placeholder="---" value="${savedReps}"
+            onchange="saveOverload('${ex.id}','reps',this.value)"
+            style="color:var(--accent2)">
+          <span class="po-unit">reps</span>
+        </div>
+        <span class="po-saved" id="po-saved-${ex.id}">✓ Saved</span>
+      </div>
+
+      <div class="anim-window" id="anim-window-${ex.id}">
+        <div class="anim-phase" id="anim-phase-${ex.id}">▶ YOUTUBE DEMO</div>
+        <div class="anim-label" id="anim-lbl-${ex.id}">${ex.name.toLowerCase().replace(/\s+/g,'-')}</div>
+        <div class="vid-fallback" id="vid-fallback-${ex.id}">
+          <div class="svg-host" id="svg-host-${ex.id}"></div>
+        </div>
+        <iframe
+          id="vid-${ex.id}"
+          src="${ex.videoUrl}"
+          allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+          allowfullscreen
+          loading="lazy"
+          title="${ex.name} demonstration"
+          style="width:100%;height:100%;border:none;display:block;position:relative;z-index:1;"
+          onload="onIframeLoad('${ex.id}')">
+        </iframe>
+      </div>
+    </div>`;
+  });
+
+  container.innerHTML = html;
+
+  // Start schematic loops (SVG fallback runs immediately behind iframe)
+  exercises.forEach(ex => {
+    initSchematicLoop(ex.id, ex.type);
+  });
+}
+
+// ── iframe load confirmation ──
+function onIframeLoad(exId) {
+  const ph = document.getElementById('anim-phase-' + exId);
+  if (ph) ph.textContent = '▶ LIVE DEMO';
+}
+
+// ── iframe → SVG fallback (network off / embed blocked) ──
+function activateSVGFallback(exId, type) {
+  const vid = document.getElementById('vid-' + exId);
+  const fallback = document.getElementById('vid-fallback-' + exId);
+  if (vid) { vid.style.display = 'none'; }
+  if (fallback) { fallback.classList.add('active'); }
+  document.getElementById('anim-phase-' + exId).textContent = 'SVG DEMO';
+}
+
+// ── Completion toggle (persisted) ──
+function toggleCompletion(id, el) {
+  const row = document.getElementById('ex-row-' + id);
+  if (el.checked) {
+    row.classList.add('done');
+    appState.completedExercises[id] = true;
+  } else {
+    row.classList.remove('done');
+    delete appState.completedExercises[id];
+  }
+  saveState();
+}
+
+// ── Progressive overload save ──
+let _poTimers = {};
+function saveOverload(id, field, value) {
+  appState.overloadMetrics[id + '_' + field] = value;
+  saveState();
+  const label = document.getElementById('po-saved-' + id);
+  if (label) {
+    label.classList.add('show');
+    clearTimeout(_poTimers[id]);
+    _poTimers[id] = setTimeout(() => label.classList.remove('show'), 1600);
+  }
+}
+
+// ══════════════════════════════════════════════════════════════
+//  REST TIMER  (MM:SS format + pill border feedback — from ref)
+// ══════════════════════════════════════════════════════════════
+let _countdownInterval = null;
+
+function startRestTimer(exId, totalSeconds) {
+  if (_countdownInterval) clearInterval(_countdownInterval);
+
+  const pill    = document.getElementById('timer-pill-' + exId);
+  const display = document.getElementById('timer-val-' + exId);
+  if (!pill || !display) return;
+
+  let remaining = totalSeconds;
+  pill.style.borderColor = 'var(--accent)';
+
+  _countdownInterval = setInterval(() => {
+    remaining--;
+    const m = Math.floor(remaining / 60);
+    const s = remaining % 60;
+    display.textContent = `${m}:${s < 10 ? '0' : ''}${s}`;
+
+    if (remaining <= 0) {
+      clearInterval(_countdownInterval);
+      pill.style.borderColor = 'var(--red)';
+      display.textContent = 'DONE';
+      triggerAlertAudio();
+      setTimeout(() => {
+        pill.style.borderColor = '';
+        const m0 = Math.floor(totalSeconds / 60);
+        const s0 = totalSeconds % 60;
+        display.textContent = `${m0}:${s0 < 10 ? '0' : ''}${s0}`;
+      }, 5000);
+    }
+  }, 1000);
+}
+
+function triggerAlertAudio() {
+  const node = document.getElementById('alert-sfx');
+  if (node) {
+    node.play().catch(() => {
+      console.log("Audio blocked until user interaction — timer complete.");
+    });
+  }
+}
+
+// ══════════════════════════════════════════════════════════════
+//  PROCEDURAL SCHEMATIC SVG ENGINE  (from ref — live phase toggle)
+//  + activeSchematicLoops manager to prevent memory leaks
+// ══════════════════════════════════════════════════════════════
+const activeSchematicLoops = {};
+
+function initSchematicLoop(id, type) {
+  if (activeSchematicLoops[id]) clearInterval(activeSchematicLoops[id]);
+
+  const host   = document.getElementById('svg-host-' + id);
+  const phase  = document.getElementById('anim-phase-' + id);
+  if (!host) return;
+
+  let isExtension = true;
+
+  const PHASE_LABELS = {
+    chin:  ["RETRACTED",    "NEUTRAL"],
+    core:  ["BRACED",       "STRETCHED"],
+    squat: ["DRIVE / EXTEND","ECCENTRIC LOWER"],
+    press: ["LOCKOUT",      "CHEST LOAD"],
+    row:   ["CONTRACTION",  "EXTENSION"],
+    hinge: ["DRIVE / EXTEND","ECCENTRIC LOWER"],
+    plank: ["FULL TENSION", "FULL TENSION"],
+    arm:   ["CONTRACTION",  "EXTENSION"]
+  };
+
+  function tick() {
+    const labels = PHASE_LABELS[type] || ["PHASE A","PHASE B"];
+    if (phase) phase.textContent = labels[isExtension ? 0 : 1];
+    host.innerHTML = buildSchematicSVG(type, isExtension);
+    isExtension = !isExtension;
+  }
+
+  tick();
+  activeSchematicLoops[id] = setInterval(tick, 2200);
+}
+
+function buildSchematicSVG(type, ext) {
+  const C = { bone:"#e8e8f0", joint:"#5b8cff", musc:"#c8f135", muted:"#2e2e40" };
+
+  const drawings = {
+
+    chin: `
+      <path d="M 210,135 Q ${ext?'204,98':'218,102'} 210,78" fill="none" stroke="${C.bone}" stroke-width="6" stroke-linecap="round"/>
+      <circle cx="${ext?'208':'215'}" cy="63" r="17" fill="${C.muted}" stroke="${C.bone}" stroke-width="2.5"/>
+      <circle cx="${ext?'220':'228'}" cy="59" r="4" fill="${C.musc}"/>
+      <path d="M ${ext?'210':'220'},80 L ${ext?'224':'236'},84 L ${ext?'218':'230'},93 Z" fill="${C.bone}"/>
+      <line x1="${ext?'210':'222'}" y1="94" x2="210" y2="118" stroke="${C.musc}" stroke-width="3" stroke-dasharray="4,3"/>
+      <line x1="210" y1="135" x2="210" y2="185" stroke="${C.bone}" stroke-width="9" stroke-linecap="round"/>
+      <line x1="178" y1="185" x2="242" y2="185" stroke="${C.muted}" stroke-width="3"/>
+      <text x="210" y="${ext?'165':'168'}" fill="${C.musc}" font-size="10" text-anchor="middle" font-family="JetBrains Mono">${ext?'← RETRACT':'NEUTRAL →'}</text>`,
+
+    core: `
+      <line x1="100" y1="148" x2="320" y2="148" stroke="${C.muted}" stroke-width="2"/>
+      <ellipse cx="210" cy="115" rx="75" ry="19" fill="${C.muted}" stroke="${C.bone}" stroke-width="2.5"/>
+      <circle cx="288" cy="112" r="19" fill="${C.muted}" stroke="${C.bone}" stroke-width="2.5"/>
+      <circle cx="297" cy="109" r="4" fill="${C.musc}"/>
+      <line x1="260" y1="112" x2="${ext?'310':'285'}" y2="${ext?'112':'76'}" stroke="${C.bone}" stroke-width="4" stroke-linecap="round"/>
+      <circle cx="${ext?'310':'285'}" cy="${ext?'112':'76'}" r="7" fill="${ext?C.muted:C.musc}"/>
+      <line x1="175" y1="112" x2="${ext?'125':'150'}" y2="${ext?'112':'76'}" stroke="${C.bone}" stroke-width="4" stroke-linecap="round"/>
+      <circle cx="${ext?'125':'150'}" cy="${ext?'112':'76'}" r="7" fill="${ext?C.muted:C.musc}"/>
+      <rect x="168" y="107" width="85" height="16" rx="8" fill="${C.musc}" opacity="${ext?'.15':'.6'}"/>
+      <text x="210" y="119" fill="${ext?C.musc:'#000'}" font-size="9" text-anchor="middle" font-weight="bold" font-family="JetBrains Mono">${ext?'LIMBS LOW':'FLAT BACK!'}</text>`,
+
+    squat: `
+      <line x1="130" y1="182" x2="290" y2="182" stroke="${C.muted}" stroke-width="2"/>
+      <circle cx="${ext?'210':'198'}" cy="${ext?'60':'92'}" r="18" fill="${C.muted}" stroke="${C.bone}" stroke-width="2.5"/>
+      <circle cx="${ext?'222':'210'}" cy="${ext?'56':'88'}" r="4" fill="${C.musc}"/>
+      <line x1="${ext?'210':'198'}" y1="${ext?'78':'110'}" x2="${ext?'210':'195'}" y2="${ext?'130':'148'}" stroke="${C.bone}" stroke-width="7" stroke-linecap="round"/>
+      <circle cx="${ext?'210':'195'}" cy="${ext?'130':'148'}" r="6" fill="${C.joint}"/>
+      <line x1="${ext?'210':'195'}" y1="${ext?'130':'148'}" x2="${ext?'205':'175'}" y2="${ext?'182':'180'}" stroke="${C.bone}" stroke-width="6" stroke-linecap="round"/>
+      <line x1="${ext?'210':'198'}" y1="${ext?'78':'110'}" x2="${ext?'215':'220'}" y2="${ext?'130':'148'}" stroke="${C.bone}" stroke-width="7" stroke-linecap="round"/>
+      <circle cx="${ext?'215':'220'}" cy="${ext?'130':'148'}" r="6" fill="${C.joint}"/>
+      <line x1="${ext?'215':'220'}" y1="${ext?'130':'148'}" x2="${ext?'220':'240'}" y2="${ext?'182':'180'}" stroke="${C.bone}" stroke-width="6" stroke-linecap="round"/>
+      <rect x="${ext?'192':'178'}" y="${ext?'112':'128'}" width="36" height="20" rx="8" fill="${C.musc}" opacity=".9"/>
+      <text x="${ext?'210':'196'}" y="${ext?'126':'142'}" fill="#000" font-size="10" text-anchor="middle" font-weight="bold" font-family="Bebas Neue">KB</text>`,
+
+    press: `
+      <line x1="100" y1="148" x2="320" y2="148" stroke="${C.muted}" stroke-width="2"/>
+      <rect x="165" y="${ext?'148':'138'}" width="90" height="14" rx="7" fill="${C.muted}" stroke="${C.muted}" stroke-width="1"/>
+      <ellipse cx="210" cy="${ext?'148':'138'}" rx="56" ry="12" fill="${C.muted}" stroke="${C.bone}" stroke-width="2"/>
+      <circle cx="268" cy="${ext?'143':'133'}" r="17" fill="${C.muted}" stroke="${C.bone}" stroke-width="2"/>
+      <circle cx="278" cy="${ext?'139':'129'}" r="3.5" fill="${C.musc}"/>
+      <line x1="${ext?'185':'178'}" y1="${ext?'136':'126'}" x2="${ext?'155':'138'}" y2="${ext?'ext'?'ext':'106':'90'}" stroke="${C.bone}" stroke-width="4.5" stroke-linecap="round"/>
+      <line x1="${ext?'235':'242'}" y1="${ext?'136':'126'}" x2="${ext?'265':'282'}" y2="${ext?'ext'?'ext':'106':'90'}" stroke="${C.bone}" stroke-width="4.5" stroke-linecap="round"/>
+      <line x1="${ext?'118':'100'}" y1="${ext?'102':'86'}" x2="${ext?'302':'320'}" y2="${ext?'102':'86'}" stroke="${C.joint}" stroke-width="4.5" stroke-linecap="round"/>
+      <rect x="${ext?'102':'84'}" y="${ext?'92':'76'}" width="18" height="20" rx="5" fill="${C.muted}" stroke="${C.joint}" stroke-width="2"/>
+      <rect x="${ext?'300':'302'}" y="${ext?'92':'76'}" width="18" height="20" rx="5" fill="${C.muted}" stroke="${C.joint}" stroke-width="2"/>`,
+
+    row: `
+      <line x1="50" y1="175" x2="370" y2="175" stroke="${C.muted}" stroke-width="2"/>
+      <rect x="52" y="80" width="18" height="75" rx="8" fill="${C.muted}" stroke="${C.muted}" stroke-width="1"/>
+      <circle cx="61" cy="118" r="11" fill="${C.muted}" stroke="${C.joint}" stroke-width="2.5"/>
+      <line x1="72" y1="118" x2="${ext?'170':'220'}" y2="118" stroke="${C.musc}" stroke-width="2.5" stroke-dasharray="6,4"/>
+      <rect x="180" y="155" width="120" height="12" rx="6" fill="${C.muted}"/>
+      <path d="M 200,165 Q 198,122 202,82" fill="none" stroke="${C.bone}" stroke-width="6" stroke-linecap="round"/>
+      <circle cx="200" cy="97" r="17" fill="${C.muted}" stroke="${C.bone}" stroke-width="2.5"/>
+      <circle cx="210" cy="93" r="4" fill="${C.musc}"/>
+      <line x1="202" y1="97" x2="${ext?'242':'218'}" y2="${ext?'112':'120'}" stroke="${C.bone}" stroke-width="4.5" stroke-linecap="round"/>
+      <circle cx="${ext?'242':'218'}" cy="${ext?'112':'120'}" r="7" fill="${ext?C.musc:C.muted}" stroke="${C.joint}" stroke-width="2"/>
+      <line x1="${ext?'242':'218'}" y1="${ext?'112':'120'}" x2="${ext?'280':'235'}" y2="${ext?'112':'100'}" stroke="${C.bone}" stroke-width="4" stroke-linecap="round"/>
+      <text x="235" y="${ext?'100':'90'}" fill="${C.musc}" font-size="10" font-family="JetBrains Mono">${ext?'← PULL':'EXTEND →'}</text>`,
+
+    hinge: `
+      <line x1="100" y1="180" x2="320" y2="180" stroke="${C.muted}" stroke-width="2"/>
+      <circle cx="${ext?'208':'235'}" cy="${ext?'62':'98'}" r="18" fill="${C.muted}" stroke="${C.bone}" stroke-width="2.5"/>
+      <circle cx="${ext?'220':'247'}" cy="${ext?'58':'94'}" r="4" fill="${C.musc}"/>
+      <line x1="${ext?'208':'235'}" y1="${ext?'80':'116'}" x2="${ext?'210':'220'}" y2="${ext?'132':'148'}" stroke="${C.bone}" stroke-width="7" stroke-linecap="round"/>
+      <circle cx="${ext?'210':'220'}" cy="${ext?'132':'148'}" r="6" fill="${C.joint}"/>
+      <line x1="${ext?'210':'220'}" y1="${ext?'132':'148'}" x2="205" y2="180" stroke="${C.bone}" stroke-width="6" stroke-linecap="round"/>
+      <line x1="${ext?'208':'235'}" y1="${ext?'80':'116'}" x2="${ext?'215':'240'}" y2="${ext?'132':'148'}" stroke="${C.bone}" stroke-width="7" stroke-linecap="round"/>
+      <circle cx="${ext?'215':'240'}" cy="${ext?'132':'148'}" r="6" fill="${C.joint}"/>
+      <line x1="${ext?'215':'240'}" y1="${ext?'132':'148'}" x2="215" y2="180" stroke="${C.bone}" stroke-width="6" stroke-linecap="round"/>
+      <line x1="${ext?'155':'145'}" y1="${ext?'120':'145'}" x2="${ext?'208':'235'}" y2="${ext?'120':'116'}" stroke="${C.musc}" stroke-width="3" stroke-dasharray="5,3"/>
+      <rect x="${ext?'140':'130'}" y="${ext?'112':'137'}" width="20" height="14" rx="6" fill="${C.musc}" opacity=".9"/>
+      <rect x="${ext?'255':'268'}" y="${ext?'112':'137'}" width="20" height="14" rx="6" fill="${C.musc}" opacity=".9"/>
+      <text x="210" y="${ext?'165':'172'}" fill="${C.musc}" font-size="10" text-anchor="middle" font-family="JetBrains Mono">${ext?'DRIVE UP':'HIP HINGE ↓'}</text>`,
+
+    plank: `
+      <line x1="80" y1="158" x2="350" y2="158" stroke="${C.muted}" stroke-width="2"/>
+      <rect x="80" y="148" width="40" height="12" rx="6" fill="${C.muted}" stroke="${C.musc}" stroke-width="${ext?'2':'1.5'}"/>
+      <rect x="310" y="151" width="28" height="8" rx="4" fill="${C.muted}" stroke="${C.musc}" stroke-width="${ext?'2':'1.5'}"/>
+      <rect x="108" y="120" width="215" height="28" rx="13" fill="${C.muted}" stroke="${C.bone}" stroke-width="2.5"/>
+      <circle cx="332" cy="128" r="18" fill="${C.muted}" stroke="${C.bone}" stroke-width="2.5"/>
+      <circle cx="342" cy="125" r="3.5" fill="${C.musc}"/>
+      <rect x="148" y="122" width="90" height="24" rx="12" fill="${C.musc}" opacity="${ext?'.7':'.2'}"/>
+      <text x="193" y="137" fill="${ext?'#000':C.musc}" font-size="10" text-anchor="middle" font-weight="bold" font-family="JetBrains Mono">${ext?'SQUEEZE!':'HOLD...'}</text>
+      <rect x="112" y="122" width="40" height="24" rx="12" fill="${C.joint}" opacity="${ext?'.6':'.2'}"/>
+      <text x="132" y="138" fill="${ext?'#fff':C.joint}" font-size="9" text-anchor="middle" font-weight="bold" font-family="JetBrains Mono">GLUTES</text>`,
+
+    arm: `
+      <line x1="120" y1="182" x2="300" y2="182" stroke="${C.muted}" stroke-width="2"/>
+      <circle cx="162" cy="58" r="17" fill="${C.muted}" stroke="${C.bone}" stroke-width="2.5"/>
+      <circle cx="173" cy="55" r="3.5" fill="${C.musc}"/>
+      <line x1="162" y1="75" x2="165" y2="118" stroke="${C.bone}" stroke-width="5" stroke-linecap="round"/>
+      <circle cx="165" cy="118" r="6" fill="${C.joint}"/>
+      <line x1="165" y1="118" x2="${ext?'198':'178'}" y2="${ext?'118':'85'}" stroke="${C.bone}" stroke-width="5" stroke-linecap="round"/>
+      <circle cx="${ext?'198':'178'}" cy="${ext?'118':'85'}" r="8" fill="${ext?C.musc:C.muted}" stroke="${C.musc}" stroke-width="2"/>
+      <text x="165" y="${ext?'148':'148'}" fill="${C.musc}" font-size="10" text-anchor="middle" font-family="JetBrains Mono">${ext?'CURL ✓':'LOWER SLOW'}</text>
+      <line x1="250" y1="58" x2="260" y2="110" stroke="${C.muted}" stroke-width="2" stroke-dasharray="4,3"/>
+      <circle cx="258" cy="58" r="17" fill="${C.muted}" stroke="${C.bone}" stroke-width="2.5"/>
+      <circle cx="269" cy="55" r="3.5" fill="${C.accent2}"/>
+      <line x1="260" y1="110" x2="${ext?'260':'245'}" y2="${ext?'145':'78'}" stroke="${C.bone}" stroke-width="5" stroke-linecap="round"/>
+      <circle cx="${ext?'260':'245'}" cy="${ext?'145':'78'}" r="8" fill="${ext?C.muted:C.joint}" stroke="${C.joint}" stroke-width="2"/>
+      <text x="258" y="${ext?'170':'170'}" fill="${C.joint}" font-size="10" text-anchor="middle" font-family="JetBrains Mono">${ext?'PUSH DOWN':'EXTEND UP'}</text>`
+  };
+
+  return `<svg viewBox="0 0 420 195" xmlns="http://www.w3.org/2000/svg" style="width:100%;height:100%;">
+    <rect width="100%" height="100%" fill="#07070b"/>
+    ${drawings[type] || drawings['core']}
+  </svg>`;
+}
+
+// ══════════════════════════════════════════════════════════════
+//  NUTRITION
+// ══════════════════════════════════════════════════════════════
+function renderStaples() {
+  const container = document.getElementById("staples-list");
+  container.innerHTML = STAPLES_DATA.map(s => {
+    const qty = appState.staplesQuantities[s.id] || 0;
+    return `
+    <div class="staple-row">
+      <div class="staple-icon">${s.icon}</div>
+      <div class="staple-info">
+        <div class="staple-name">${s.name}</div>
+        <div class="staple-sub">${s.unit} · <b style="color:var(--accent)">${s.prot}g P</b> · ${s.cal} kcal</div>
+        <div class="staple-info-tip">${s.info}</div>
+      </div>
+      <div class="qty-controls">
+        <button class="qty-btn" onclick="modifyQty('${s.id}',-1)">−</button>
+        <div class="qty-val" id="qty-val-${s.id}">${qty}</div>
+        <button class="qty-btn" onclick="modifyQty('${s.id}',1)">＋</button>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+function modifyQty(id, delta) {
+  const current = appState.staplesQuantities[id] || 0;
+  appState.staplesQuantities[id] = Math.max(0, current + delta);
+  const label = document.getElementById('qty-val-' + id);
+  if (label) label.textContent = appState.staplesQuantities[id];
+  recalculateMacros();
+  saveState();
+}
+
+function recalculateMacros() {
+  let totalP = 0, totalC = 0;
+
+  STAPLES_DATA.forEach(s => {
+    totalP += (appState.staplesQuantities[s.id] || 0) * s.prot;
+    totalC += (appState.staplesQuantities[s.id] || 0) * s.cal;
+  });
+  appState.customMeals.forEach(m => {
+    totalP += Number(m.prot) || 0;
+    totalC += Number(m.cal)  || 0;
+  });
+
+  const PROT_TARGET = 190, CAL_TARGET = 2400;
+
+  document.getElementById("prot-label").textContent = `${totalP} / ${PROT_TARGET} g`;
+  document.getElementById("cal-label").textContent  = `${totalC} / ${CAL_TARGET} kcal`;
+  document.getElementById("total-p").textContent    = totalP + 'g';
+  document.getElementById("total-c").textContent    = totalC;
+
+  const pBar = document.getElementById("prot-bar");
+  pBar.style.width = Math.min(totalP / PROT_TARGET * 100, 100) + '%';
+  pBar.className   = 'bar-fill' + (totalP >= PROT_TARGET ? ' hit' : '');
+
+  const cBar = document.getElementById("cal-bar");
+  cBar.style.width = Math.min(totalC / CAL_TARGET * 100, 100) + '%';
+  cBar.className   = 'bar-fill' + (totalC > CAL_TARGET ? ' over' : (totalC >= CAL_TARGET - 100 ? ' hit' : ''));
+}
+
+function addCustomMeal() {
+  const nameEl  = document.getElementById("cm-name");
+  const protEl  = document.getElementById("cm-prot");
+  const calEl   = document.getElementById("cm-cal");
+  const name    = nameEl.value.trim();
+
+  if (!name) {
+    nameEl.style.borderColor = 'var(--red)';
+    setTimeout(() => nameEl.style.borderColor = '', 1500);
+    nameEl.focus();
+    return;
+  }
+
+  appState.customMeals.push({
+    id:   'cm_' + Date.now(),
+    name: name,
+    prot: parseInt(protEl.value) || 0,
+    cal:  parseInt(calEl.value)  || 0
+  });
+
+  nameEl.value = ''; protEl.value = ''; calEl.value = '';
+  renderCustomMeals();
+  recalculateMacros();
+  saveState();
+}
+
+function removeCustomMeal(mealId) {
+  appState.customMeals = appState.customMeals.filter(m => m.id !== mealId);
+  renderCustomMeals();
+  recalculateMacros();
+  saveState();
+}
+
+function renderCustomMeals() {
+  const container = document.getElementById("custom-meals-list");
+  if (appState.customMeals.length === 0) {
+    container.innerHTML = `<div style="font-size:.76rem;color:var(--muted);text-align:center;padding:.5rem 0;">No custom meals yet — add one above</div>`;
+    return;
+  }
+  container.innerHTML = appState.customMeals.map(m => `
+    <div class="custom-meal-row">
+      <div class="cm-info">
+        <div class="cm-name">${m.name}</div>
+        <div class="cm-macros"><span>+${m.prot}g Protein</span> · +${m.cal} Calories</div>
+      </div>
+      <button class="del-btn" onclick="removeCustomMeal('${m.id}')">✕</button>
+    </div>`).join('');
+}
+
+// ══════════════════════════════════════════════════════════════
+//  PROGRESS LOG
+// ══════════════════════════════════════════════════════════════
+function renderLogs() {
+  const container = document.getElementById("log-body");
+  container.innerHTML = appState.logs.map((row, index) => {
+    const weekIndex = Math.floor(index / 3);
+    const dayLabel  = row.label.split('-')[1]?.trim() || row.label;
+    return `
+    <tr>
+      <td><span class="week-badge ${WEEK_COLORS[weekIndex]}">W${weekIndex+1}</span>${dayLabel}</td>
+      <td><input class="w-input" type="number" step="0.1" placeholder="—"
+            value="${row.weight || ''}"
+            onchange="updateLogRow(${index},'weight',this.value)"></td>
+      <td style="text-align:center;">
+        <input type="checkbox" ${row.gym ? "checked" : ""}
+          onclick="updateLogRow(${index},'gym',this.checked)">
+      </td>
+      <td style="text-align:center;">
+        <input type="checkbox" ${row.protein ? "checked" : ""}
+          onclick="updateLogRow(${index},'protein',this.checked)">
+      </td>
+      <td style="text-align:center;">
+        <input type="checkbox" ${row.calories ? "checked" : ""}
+          onclick="updateLogRow(${index},'calories',this.checked)">
+      </td>
+      <td><input class="notes-input" type="text" placeholder="Spinal comfort, load shifts..."
+            value="${row.notes || ''}"
+            onchange="updateLogRow(${index},'notes',this.value)"></td>
+    </tr>`;
+  }).join('');
+}
+
+function updateLogRow(index, key, value) {
+  if (appState.logs[index]) {
+    appState.logs[index][key] = value;
+    saveState();
+    if (['gym','protein','calories'].includes(key)) {
+      renderComplianceOverview();
+    }
+  }
+}
+
+// ══════════════════════════════════════════════════════════════
+//  COMPLIANCE OVERVIEW  (9-point scoring per week — from ref)
+// ══════════════════════════════════════════════════════════════
+function renderComplianceOverview() {
+  const container = document.getElementById("dash-compliance");
+  if (!container) return;
+
+  const weeks = [
+    { label:"W1", badge:"w1", rows:[0,1,2] },
+    { label:"W2", badge:"w2", rows:[3,4,5] },
+    { label:"W3", badge:"w3", rows:[6,7,8] },
+    { label:"W4", badge:"w4", rows:[9,10,11] }
+  ];
+
+  container.innerHTML = weeks.map(week => {
+    const totalChecks = 9; // gym + protein + calories × 3 sessions
+    let hits = 0;
+    week.rows.forEach(i => {
+      const row = appState.logs[i];
+      if (row) {
+        if (row.gym)      hits++;
+        if (row.protein)  hits++;
+        if (row.calories) hits++;
+      }
+    });
+    const pct = Math.round(hits / totalChecks * 100);
+    const color = pct >= 80 ? 'var(--accent)' : pct >= 50 ? 'var(--orange)' : 'var(--muted2)';
+    return `
+    <div class="compliance-box">
+      <span class="week-badge ${week.badge}" style="margin:0 0 .3rem;">${week.label}</span>
+      <div class="compliance-pct" style="color:${color}">${pct}%</div>
+      <div class="compliance-label">${hits} / ${totalChecks} checks</div>
+      <div class="compliance-bar"><div class="compliance-bar-fill" style="width:${pct}%;background:${color};"></div></div>
+    </div>`;
+  }).join('');
+}
+
+// ══════════════════════════════════════════════════════════════
+//  BOOT SEQUENCE
+// ══════════════════════════════════════════════════════════════
+function syncInterface() {
+  switchDay(appState.selectedDay);
+  renderStaples();
+  renderCustomMeals();
+  recalculateMacros();
+  renderLogs();
+  renderComplianceOverview();
+}
+
+window.addEventListener("DOMContentLoaded", initializeState);
+</script>
+</body>
+</html>
